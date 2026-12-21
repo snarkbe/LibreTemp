@@ -13,6 +13,9 @@ import android.os.Bundle;
 import android.os.Vibrator;
 import android.provider.Settings;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
@@ -51,6 +54,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     private TextView hintText;
     private View chartCard;
     private Ui.Chart chart;
+    private TextView unitToggle;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -59,6 +63,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         nfc = NfcAdapter.getDefaultAdapter(this);
         prefs = getSharedPreferences("libreuno", MODE_PRIVATE);
         sync = new SyncClient(prefs);
+        Ui.fahrenheit = prefs.getBoolean("fahrenheit", false);
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -81,7 +86,21 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         // Main card: gauge + status + hint.
         LinearLayout card = card();
         gauge = new Ui.Gauge(this);
-        card.addView(gauge);
+        // °C / °F switch in the empty corner beside the round gauge.
+        android.widget.FrameLayout dial = new android.widget.FrameLayout(this);
+        dial.addView(gauge);
+        unitToggle = chip("", v -> {
+            Ui.fahrenheit = !Ui.fahrenheit;
+            prefs.edit().putBoolean("fahrenheit", Ui.fahrenheit).apply();
+            updateUnitToggle();
+            refreshReading();
+            refreshHistory();
+        });
+        unitToggle.setPadding(dp(8), dp(4), dp(8), dp(4));
+        updateUnitToggle();
+        dial.addView(unitToggle, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.END));
+        card.addView(dial);
         // Tap the gauge: read again the implant still in the NFC field (Android reports a tag only once).
         gauge.setOnClickListener(v -> {
             Tag tag = lastTag;
@@ -246,7 +265,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
 
     /** Runs a reading (real tag or simulated implant) off the UI thread, with retries. */
     private void readWith(Reading reading, boolean simulated) {
-        runOnUiThread(() -> { gauge.setState(Ui.Gauge.READING); pill(getString(R.string.reading), Ui.AMBER_LIGHT); });
+        runOnUiThread(() -> { current = null; gauge.setState(Ui.Gauge.READING); pill(getString(R.string.reading), Ui.AMBER_LIGHT); });
         ImplantReader.Result r = null;
         String err = null;
         for (int attempt = 0; attempt < 3 && r == null; attempt++) {
@@ -265,12 +284,9 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
 
     @SuppressWarnings("deprecation")
     private void onReading(ImplantReader.Result r, boolean simulated) {
-        double shown = r.celsius + offset();
-        gauge.setValue(shown);
-        pill(getString(Ui.label(shown)), Ui.color(shown));
-        detail.setText(getString(R.string.detail, r.celsius,
-                offset() != 0 ? getString(R.string.detail_offset, offset()) : "",
-                r.model + " " + r.uid + (simulated ? " (" + getString(R.string.simulated) + ")" : "")));
+        current = r;
+        currentSimulated = simulated;
+        refreshReading();
         hintText.setText(simulated ? R.string.hint : R.string.read_again);
         hint.setVisibility(View.VISIBLE);
         Vibrator vib = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
@@ -284,6 +300,33 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         syncNow();
     }
 
+    /** Shows the current reading, if any, with the offset and unit in use. */
+    private void refreshReading() {
+        ImplantReader.Result r = current;
+        if (r == null) return;
+        double shown = r.celsius + offset();
+        gauge.setValue(shown);
+        pill(getString(Ui.label(shown)), Ui.color(shown));
+        detail.setText(getString(R.string.detail, Ui.format(r.celsius, 2),
+                offset() != 0 ? getString(R.string.detail_offset, Ui.deltaToUnit(offset())) : "",
+                r.model + " " + r.uid + (currentSimulated ? " (" + getString(R.string.simulated) + ")" : "")));
+    }
+
+    /** "°C / °F" with the unit in use in dark, the other one in grey. */
+    private void updateUnitToggle() {
+        SpannableString s = new SpannableString("°C / °F");
+        s.setSpan(new ForegroundColorSpan(Ui.GREY), 0, s.length(), 0);
+        int at = Ui.fahrenheit ? 5 : 0;
+        s.setSpan(new ForegroundColorSpan(Ui.DARK), at, at + 2, 0);
+        s.setSpan(new StyleSpan(Typeface.BOLD), at, at + 2, 0);
+        unitToggle.setText(s);
+        unitToggle.setContentDescription(getString(R.string.unit_toggle, Ui.unit()));
+    }
+
+    /** Reading on the dial, null when it shows none (idle, reading, error). UI thread only. */
+    private ImplantReader.Result current;
+    private boolean currentSimulated;
+
     /** Last implant seen by the reader, kept to read it again while it stays in the field. */
     private volatile Tag lastTag;
 
@@ -292,6 +335,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     private float downX, downY;
 
     private void idle() {
+        current = null;
         gauge.setState(Ui.Gauge.IDLE);
         pill(getString(R.string.ready), Ui.BACKGROUND);
         detail.setText("");
@@ -300,6 +344,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     }
 
     private void error(String s) {
+        current = null;
         gauge.setState(Ui.Gauge.ERROR);
         pill(s, Ui.HIGH);
     }
@@ -385,7 +430,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         texts.addView(sub);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
-        row.addView(text(String.format(Locale.getDefault(), "%.1f °C", t), 18, Ui.titleSemi, Ui.DARK));
+        row.addView(text(Ui.format(t, 1), 18, Ui.titleSemi, Ui.DARK));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(8);
@@ -397,14 +442,19 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     private void editOffset() {
         EditText in = new EditText(this);
         in.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
-        in.setText(String.format(Locale.ROOT, "%.2f", offset()));
+        String before = String.format(Locale.ROOT, "%.2f", Ui.deltaToUnit(offset()));
+        in.setText(before);
         new AlertDialog.Builder(this)
-                .setTitle(R.string.offset_title)
+                .setTitle(getString(R.string.offset_title, Ui.unit()))
                 .setMessage(R.string.offset_msg)
                 .setView(in)
                 .setPositiveButton("OK", (d, w) -> {
+                    String typed = in.getText().toString();
+                    if (typed.equals(before)) return; // keep the exact value, not its rounding in this unit
                     try {
-                        prefs.edit().putFloat("offset", Float.parseFloat(in.getText().toString().replace(',', '.'))).apply();
+                        float delta = Float.parseFloat(typed.replace(',', '.'));
+                        prefs.edit().putFloat("offset", (float) Ui.deltaFromUnit(delta)).apply();
+                        refreshReading();
                         refreshHistory();
                     } catch (NumberFormatException ignored) { }
                 })
@@ -418,7 +468,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         for (String l : history()) {
             String[] p = l.split(";");
             csv.append(iso.format(new Date(Long.parseLong(p[0])))).append(';').append(p[1]).append(';')
-               .append(p[2]).append(';').append(String.format(Locale.ROOT, "%.2f", offset())).append(';')
+               .append(p[2]).append(';').append(String.format(Locale.ROOT, "%.4f", offset())).append(';')
                .append(SimulatedImplant.isSimulated(l)).append('\n');
         }
         Intent send = new Intent(Intent.ACTION_SEND);
@@ -430,7 +480,7 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
 
     private void confirmDelete(String line, long when, double t) {
         String what = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(new Date(when))
-                + " · " + String.format(Locale.getDefault(), "%.1f °C", t);
+                + " · " + Ui.format(t, 1);
         new AlertDialog.Builder(this)
                 .setMessage(getString(sync.enabled() ? R.string.delete_confirm_sync : R.string.delete_confirm, what))
                 .setPositiveButton(R.string.delete, (d, w) -> {

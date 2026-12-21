@@ -17,6 +17,7 @@ company is gone and the official app (`com.dsruptive2.BeUno`) is useless without
 | Needs the server? | **No.** Optional sync to it |
 | Readings stored | On the phone (+ server if sync is on) |
 | Screens | Reading dial, status, trend chart, history, CSV export |
+| Units | °C (default) or °F, switch beside the dial |
 | Language | English, French if the phone is in French |
 | Build | `standalone/build.ps1` |
 
@@ -27,6 +28,7 @@ company is gone and the official app (`com.dsruptive2.BeUno`) is useless without
 * the **API** LibreTemp syncs to (compatible with the original implant app's defunct backend: [docs/BACKEND_API.md](docs/BACKEND_API.md));
 * a **web UI** at `/`: sign in, last reading, average/min/max, temperature chart (24 h → all),
   personal baseline per time of day, implant name/location, reading table with delete, CSV export;
+  °C or °F (switch in the toolbar, remembered by the browser);
   **live**: a reading synced by the app shows up within 15 s, no reload needed;
 * `/health` for monitoring.
 
@@ -115,6 +117,8 @@ original app at this server, should you ever want it back.
 * Hold the top of the phone's back against the implant: the implant type is detected (BeUno or
   VivoKey Thermo, shown with its sensor), then temperature, status (very low / low /
   normal / high, the original app's thresholds), history, trend chart.
+* **°C / °F**: tap the switch beside the dial. Only the display (and the offset you type) changes:
+  readings are stored, synced and exported to CSV in °C, in the app and in the web UI.
 * **Offset**: added to the sensor value (the original server's estimate formula is unknown).
 * **Delete a reading**: long-press it in the history. If it was synced, it is deleted on the server too.
 * **Export CSV**: share the full history.

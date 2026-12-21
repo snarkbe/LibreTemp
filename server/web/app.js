@@ -13,11 +13,11 @@ const I18N = {
     registered: 'Account created, signing in…', regFailed: 'Could not create the account: ', serverError: 'Server error: ',
     allImplants: 'All implants', r24h: '24 h', r7d: '7 days', r30d: '30 days', r1y: '1 year', rAll: 'All',
     refresh: 'Refresh', last: 'Last reading', average: 'Average', min: 'Minimum', max: 'Maximum', count: 'Readings',
-    chartTitle: 'Body temperature', normalBand: 'Normal range (36.5–37.8 °C)', noData: 'No readings in this period',
+    chartTitle: 'Body temperature', normalBand: 'Normal range ({band})', unit: 'Temperature unit', noData: 'No readings in this period',
     periods: 'Personal baseline by time of day', periodsHelp: 'Average and usual range per period (last 60 readings each, 3 needed).',
     implant: 'Implant', name: 'Name', location: 'Location', locCustom: 'Other', locArm: 'Arm', locChest: 'Chest',
     locAbdomen: 'Abdomen', save: 'Save', saved: 'Saved.', since: 'registered', readings: 'Readings',
-    exportCsv: 'Export CSV', colDate: 'Date', colImplant: 'Implant', colSensor: 'Sensor °C', colEstimate: 'Estimated °C',
+    exportCsv: 'Export CSV', colDate: 'Date', colImplant: 'Implant', colSensor: 'Sensor {u}', colEstimate: 'Estimated {u}',
     colStatus: 'Status', colNotes: 'Notes', simulated: 'Simulated', showMore: 'Show more', confirmDelete: 'Delete this reading from the server?',
     deleteTitle: 'Delete', ago_now: 'just now', ago_min: '{n} min ago', ago_h: '{n} h ago', ago_d: '{n} days ago',
     veryLow: 'Very low', low: 'Low', normal: 'Normal', high: 'High', outOfRange: 'Out of range',
@@ -31,11 +31,11 @@ const I18N = {
     registered: 'Compte créé, connexion…', regFailed: 'Création du compte impossible : ', serverError: 'Erreur serveur : ',
     allImplants: 'Tous les implants', r24h: '24 h', r7d: '7 jours', r30d: '30 jours', r1y: '1 an', rAll: 'Tout',
     refresh: 'Actualiser', last: 'Dernière lecture', average: 'Moyenne', min: 'Minimum', max: 'Maximum', count: 'Lectures',
-    chartTitle: 'Température corporelle', normalBand: 'Plage normale (36,5–37,8 °C)', noData: 'Aucune lecture sur cette période',
+    chartTitle: 'Température corporelle', normalBand: 'Plage normale ({band})', unit: 'Unité de température', noData: 'Aucune lecture sur cette période',
     periods: 'Référence personnelle par moment de la journée', periodsHelp: 'Moyenne et plage habituelle par période (60 dernières lectures, 3 requises).',
     implant: 'Implant', name: 'Nom', location: 'Emplacement', locCustom: 'Autre', locArm: 'Bras', locChest: 'Poitrine',
     locAbdomen: 'Abdomen', save: 'Enregistrer', saved: 'Enregistré.', since: 'enregistré le', readings: 'Lectures',
-    exportCsv: 'Exporter CSV', colDate: 'Date', colImplant: 'Implant', colSensor: 'Capteur °C', colEstimate: 'Estimée °C',
+    exportCsv: 'Exporter CSV', colDate: 'Date', colImplant: 'Implant', colSensor: 'Capteur {u}', colEstimate: 'Estimée {u}',
     colStatus: 'Statut', colNotes: 'Notes', simulated: 'Simulé', showMore: 'Afficher plus', confirmDelete: 'Supprimer cette lecture du serveur ?',
     deleteTitle: 'Supprimer', ago_now: "à l'instant", ago_min: 'il y a {n} min', ago_h: 'il y a {n} h', ago_d: 'il y a {n} jours',
     veryLow: 'Très basse', low: 'Basse', normal: 'Normale', high: 'Élevée', outOfRange: 'Hors plage',
@@ -45,17 +45,29 @@ const I18N = {
 };
 let lang = localStorage.getItem('lang') || (navigator.language || 'en').slice(0, 2);
 if (!I18N[lang]) lang = 'en';
-const t = (k, n) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace('{n}', n);
+const t = (k, n) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace('{n}', n).replace('{u}', '°' + unit)
+  .replace('{band}', () => `${temp(NORMAL_MIN)}–${temp(NORMAL_MAX)} °${unit}`);
 const num = (v, d = 1) => v == null || isNaN(v) ? '–' : v.toLocaleString(lang, { minimumFractionDigits: d, maximumFractionDigits: d });
+
+// Everything is stored, compared and exported in °C; the unit only changes what is displayed.
+let unit = localStorage.getItem('unit') === 'F' ? 'F' : 'C';
+const conv = (c) => (c == null || unit === 'C' ? c : c * 1.8 + 32);
+const temp = (c, d = 1) => num(conv(c), d);
 
 function applyI18n() {
   document.documentElement.lang = lang;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   $('langBtn').textContent = lang === 'en' ? 'FR' : 'EN';
+  $('unitChips').setAttribute('aria-label', t('unit'));
+  document.querySelectorAll('#unitChips button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.unit === unit);
+    b.setAttribute('aria-pressed', b.dataset.unit === unit);
+  });
 }
 
 // ---------------------------------------------------------------- status (thresholds of the original app)
-const STATUS = [[35, 'veryLow', '#306AFF'], [36.5, 'low', '#89C2D9'], [37.8, 'normal', '#A7C957'], [42.5, 'high', '#FF8FAB'], [Infinity, 'outOfRange', '#FF3A33']];
+const NORMAL_MIN = 36.5, NORMAL_MAX = 37.8;
+const STATUS = [[35, 'veryLow', '#306AFF'], [NORMAL_MIN, 'low', '#89C2D9'], [NORMAL_MAX, 'normal', '#A7C957'], [42.5, 'high', '#FF8FAB'], [Infinity, 'outOfRange', '#FF3A33']];
 const status = (v) => STATUS.find(([max]) => v < max);
 
 // ---------------------------------------------------------------- API
@@ -148,7 +160,7 @@ function renderStats(rows) {
   const last = state.temps.find((x) => !state.device || x.DeviceId.toUpperCase() === state.device.toUpperCase());
   if (last) {
     const [, key, color] = status(last.RawValue);
-    $('lastValue').textContent = num(last.RawValue) + ' °C';
+    $('lastValue').textContent = `${temp(last.RawValue)} °${unit}`;
     $('lastStatus').textContent = t(key);
     $('lastStatus').style.background = color;
     $('lastStatus').hidden = false;
@@ -161,9 +173,9 @@ function renderStats(rows) {
     $('lastWhen').textContent = '';
   }
   const v = rows.map((x) => x.RawValue);
-  $('avgValue').textContent = v.length ? num(v.reduce((a, b) => a + b, 0) / v.length, 2) : '–';
-  $('minValue').textContent = v.length ? num(Math.min(...v), 2) : '–';
-  $('maxValue').textContent = v.length ? num(Math.max(...v), 2) : '–';
+  $('avgValue').textContent = v.length ? temp(v.reduce((a, b) => a + b, 0) / v.length, 2) : '–';
+  $('minValue').textContent = v.length ? temp(Math.min(...v), 2) : '–';
+  $('maxValue').textContent = v.length ? temp(Math.max(...v), 2) : '–';
   $('countValue').textContent = v.length.toLocaleString(lang);
 }
 
@@ -188,17 +200,23 @@ function renderChart(points) {
     el('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle', class: 'empty' }, svg).textContent = t('noData');
     return;
   }
+  // The axis is in the displayed unit, so that its ticks are round numbers there.
   const vals = points.map((p) => p.RawValue);
-  let lo = Math.min(36, ...vals) - 0.2, hi = Math.max(38, ...vals) + 0.2;
-  lo = Math.floor(lo * 2) / 2; hi = Math.ceil(hi * 2) / 2;
+  let lo = conv(Math.min(36, ...vals) - 0.2), hi = conv(Math.max(38, ...vals) + 0.2), step;
+  if (unit === 'F') {
+    lo = Math.floor(lo); hi = Math.ceil(hi); step = hi - lo > 8 ? 2 : 1;
+  } else {
+    lo = Math.floor(lo * 2) / 2; hi = Math.ceil(hi * 2) / 2; step = hi - lo > 4 ? 1 : 0.5;
+  }
   const t0 = points[0].time, t1 = Math.max(points[points.length - 1].time, t0 + 3600000);
   const x = (tm) => L + (W - L - R) * (tm - t0) / (t1 - t0);
-  const y = (v) => T + (H - T - B) * (hi - v) / (hi - lo);
+  const yAxis = (v) => T + (H - T - B) * (hi - v) / (hi - lo); // v in the displayed unit
+  const y = (c) => yAxis(conv(c));
 
-  el('rect', { x: L, y: y(37.8), width: W - L - R, height: y(36.5) - y(37.8), class: 'band' }, svg);
-  for (let v = lo; v <= hi + 1e-9; v += (hi - lo > 4 ? 1 : 0.5)) {
-    el('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }, svg);
-    el('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'axis' }, svg).textContent = num(v);
+  el('rect', { x: L, y: y(NORMAL_MAX), width: W - L - R, height: y(NORMAL_MIN) - y(NORMAL_MAX), class: 'band' }, svg);
+  for (let v = lo; v <= hi + 1e-9; v += step) {
+    el('line', { x1: L, x2: W - R, y1: yAxis(v), y2: yAxis(v), class: 'grid' }, svg);
+    el('text', { x: L - 6, y: yAxis(v) + 4, 'text-anchor': 'end', class: 'axis' }, svg).textContent = num(v);
   }
   const span = t1 - t0, ticks = 5;
   for (let i = 0; i <= ticks; i++) {
@@ -220,7 +238,7 @@ function renderChart(points) {
     let best = points[0];
     for (const p of points) if (Math.abs(x(p.time) - mx) < Math.abs(x(best.time) - mx)) best = p;
     cursor.setAttribute('x1', x(best.time)); cursor.setAttribute('x2', x(best.time)); cursor.setAttribute('visibility', 'visible');
-    tip.textContent = `${num(best.RawValue, 2)} °C · ${new Date(best.time).toLocaleString(lang)}`;
+    tip.textContent = `${temp(best.RawValue, 2)} °${unit} · ${new Date(best.time).toLocaleString(lang)}`;
     tip.style.left = ev.clientX + 12 + 'px'; tip.style.top = ev.clientY - 36 + 'px'; tip.hidden = false;
   });
   svg.addEventListener('mouseleave', () => { tip.hidden = true; cursor.setAttribute('visibility', 'hidden'); });
@@ -249,9 +267,9 @@ async function renderDevice() {
     div.className = 'period';
     const b = document.createElement('b'); b.textContent = t(PERIOD_NAMES[p.DayPeriod] || 'Day');
     const v = document.createElement('span'); v.className = 'mid';
-    v.textContent = p.CurrentRecords ? num(p.AverageTemperature, 2) + ' °C' : '–';
+    v.textContent = p.CurrentRecords ? `${temp(p.AverageTemperature, 2)} °${unit}` : '–';
     const range = document.createElement('div'); range.className = 'muted small';
-    range.textContent = p.CurrentRecords ? `${num(p.LowerBound, 2)} – ${num(p.UpperBound, 2)} · ${t('records', p.CurrentRecords)}`
+    range.textContent = p.CurrentRecords ? `${temp(p.LowerBound, 2)} – ${temp(p.UpperBound, 2)} · ${t('records', p.CurrentRecords)}`
       : t('records', 0);
     const bar = document.createElement('div'); bar.className = 'progress';
     const fill = document.createElement('div'); fill.style.width = Math.round(p.Progress * 100) + '%';
@@ -268,7 +286,7 @@ function renderTable(rows) {
     const tr = document.createElement('tr');
     const [, key, color] = status(x.RawValue);
     const cells = [new Date(x.time).toLocaleString(lang), names[x.DeviceId.toUpperCase()] || x.DeviceId,
-      num(x.RawValue, 2), num(x.EstimatedValue, 2), null, x.Notes || ''];
+      temp(x.RawValue, 2), temp(x.EstimatedValue, 2), null, x.Notes || ''];
     cells.forEach((c, i) => {
       const td = document.createElement('td');
       if (i === 2 || i === 3) td.className = 'num';
@@ -356,6 +374,10 @@ function init() {
   $('rangeChips').addEventListener('click', (ev) => {
     if (ev.target.dataset.range === undefined) return;
     state.range = +ev.target.dataset.range; state.shown = 50; render();
+  });
+  $('unitChips').addEventListener('click', (ev) => {
+    if (!ev.target.dataset.unit) return;
+    unit = ev.target.dataset.unit; localStorage.setItem('unit', unit); applyI18n(); render();
   });
   $('refreshBtn').addEventListener('click', () => load());
   $('exportBtn').addEventListener('click', exportCsv);
