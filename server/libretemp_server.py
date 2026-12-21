@@ -258,7 +258,7 @@ def route(method, pattern, auth=True):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = 'LibreTempServer/1.1'
+    server_version = 'LibreTempServer/1.2'
     protocol_version = 'HTTP/1.1'
 
     def log_message(self, fmt, *args):

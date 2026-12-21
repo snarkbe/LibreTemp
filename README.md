@@ -67,8 +67,8 @@ Build and publish a new version (PC with Docker, logged in to Docker Hub as `sna
 
 ```sh
 cd server
-docker build --platform linux/amd64 -t snarkbe/libretemp-server:1.1.2 -t snarkbe/libretemp-server:latest .
-docker push snarkbe/libretemp-server:1.1.2 && docker push snarkbe/libretemp-server:latest
+docker build --platform linux/amd64 -t snarkbe/libretemp-server:1.2.0 -t snarkbe/libretemp-server:latest .
+docker push snarkbe/libretemp-server:1.2.0 && docker push snarkbe/libretemp-server:latest
 ```
 
 Unraid then offers the update (*Docker → Check for updates*). Without Docker Hub, build on Unraid
