@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6-7 (no adaptive icons): amber rounded square + thermometer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#E09520" android:pathData="M20,6 H88 A14,14 0 0 1 102,20 V88 A14,14 0 0 1 88,102 H20 A14,14 0 0 1 6,88 V20 A14,14 0 0 1 20,6 Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="4.5" android:pathData="M49,58.95 V33.25 A5,5 0 0 1 59,33.25 V58.95 A11,11 0 1 1 49,58.95 Z"/>
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="5" android:strokeLineCap="round" android:pathData="M54,68.75 V45"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M47.5,68.75 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0"/>
+</vector>

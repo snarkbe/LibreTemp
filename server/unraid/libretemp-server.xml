@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>libretemp-server</Name>
+  <Repository>snarkbe/libretemp-server:latest</Repository>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Overview>LibreTemp server: keeps the body-temperature readings synced by the LibreTemp app and shows them in a web interface. Put it behind Nginx Proxy Manager with HTTPS.</Overview>
+  <Category>Tools: HomeAutomation:</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Project>https://github.com/snarkbe/LibreTemp</Project>
+  <Support>https://github.com/snarkbe/LibreTemp/issues</Support>
+  <Icon>https://raw.githubusercontent.com/snarkbe/LibreTemp/main/server/web/favicon.svg</Icon>
+  <Config Name="HTTP port" Target="8080" Default="8780" Mode="tcp" Description="Host port of the API and web UI; proxy it with NPM" Type="Port" Display="always" Required="true" Mask="false">8780</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/libretemp" Mode="rw" Description="SQLite database (libretemp.db)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/libretemp</Config>
+  <Config Name="Allow registration" Target="LIBRETEMP_ALLOW_REGISTRATION" Default="true" Description="Set to false once your account exists" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="Web interface" Target="LIBRETEMP_WEB" Default="true" Description="Serve the web interface at /" Type="Variable" Display="always" Required="false" Mask="false">true</Config>
+  <Config Name="Auto-verify e-mail" Target="LIBRETEMP_AUTO_VERIFY" Default="true" Description="No mail server: accounts are confirmed immediately (codes are printed in the container log)" Type="Variable" Display="advanced" Required="false" Mask="false">true</Config>
+  <Config Name="Estimate offset" Target="LIBRETEMP_ESTIMATE_OFFSET" Default="0" Description="Added to RawValue to compute EstimatedValue (the original server's algorithm is unknown)" Type="Variable" Display="advanced" Required="false" Mask="false">0</Config>
+  <Config Name="Time zone" Target="TZ" Default="Europe/Brussels" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">Europe/Brussels</Config>
+</Container>

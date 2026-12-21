@@ -1,0 +1,15 @@
+services:
+  libretemp:
+    build: .
+    image: snarkbe/libretemp-server:latest
+    container_name: libretemp
+    restart: unless-stopped
+    ports:
+      - "8780:8080"
+    volumes:
+      - ./data:/data
+    environment:
+      LIBRETEMP_ALLOW_REGISTRATION: "true"   # set to false once your account exists
+      LIBRETEMP_AUTO_VERIFY: "true"
+      LIBRETEMP_ESTIMATE_OFFSET: "0"
+      TZ: Europe/Brussels

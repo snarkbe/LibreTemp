@@ -1,0 +1,36 @@
+# Third-party apps (copyrighted; never publish) and everything extracted/decompiled from them
+*.apk
+*.apks
+*.xapk
+work/
+
+# Release artifacts: attach to GitHub releases instead
+*.mpp
+*.idsig
+
+# Signing keys: whoever holds them can sign updates for installed apps
+*.jks
+*.keystore
+*.key
+
+# Build output
+build/
+.gradle/
+.kotlin/
+morphe/harness/work/
+local.properties
+
+# Legacy Python patcher for the original app (superseded by the Morphe bundle)
+patcher/
+
+# Server runtime data
+__pycache__/
+*.db
+server/data/
+
+# IDEs / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

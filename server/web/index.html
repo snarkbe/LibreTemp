@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="beuno-api-key" content="__API_KEY__">
+<meta name="theme-color" content="#242424">
+<title>LibreTemp</title>
+<link rel="icon" href="web/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="web/app.css">
+<script src="web/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="bar">
+    <svg class="wordmark" viewBox="0 0 380 60" role="img" aria-label="LibreTemp">
+      <text x="0" y="50" class="wm-text" textLength="190" lengthAdjust="spacing">LIBRE</text>
+      <g class="wm-thermo">
+        <path d="M197.7 39.2 V17.5 a3.3 3.3 0 0 1 6.6 0 V39.2 A7.3 7.3 0 1 1 197.7 39.2 Z"/>
+        <line x1="201" y1="45.7" x2="201" y2="32"/>
+        <circle cx="201" cy="45.7" r="2.9"/>
+      </g>
+      <text x="226" y="50" class="wm-text" textLength="166" lengthAdjust="spacing">TEMP</text>
+    </svg>
+    <nav class="top-actions" hidden id="topActions">
+      <span id="userEmail" class="muted-light"></span>
+      <button id="langBtn" class="ghost" type="button"></button>
+      <button id="logoutBtn" class="ghost" type="button" data-i18n="logout"></button>
+    </nav>
+  </div>
+  <p class="tagline" data-i18n="tagline"></p>
+</header>
+
+<main>
+  <!-- Login -->
+  <section id="loginView" class="card narrow" hidden>
+    <h1 data-i18n="signIn"></h1>
+    <p class="muted" data-i18n="signInHelp"></p>
+    <form id="loginForm" autocomplete="on">
+      <label><span data-i18n="email"></span><input name="email" type="email" required autocomplete="username"></label>
+      <label><span data-i18n="password"></span><input name="password" type="password" required autocomplete="current-password"></label>
+      <p id="loginError" class="error" hidden></p>
+      <button class="primary" type="submit" data-i18n="signInBtn"></button>
+      <button class="link" type="button" id="registerBtn" data-i18n="createAccount"></button>
+    </form>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="dashView" hidden>
+    <div class="toolbar">
+      <select id="deviceSel" aria-label="Implant"></select>
+      <div class="chips" id="rangeChips">
+        <button type="button" data-range="1" data-i18n="r24h"></button>
+        <button type="button" data-range="7" data-i18n="r7d"></button>
+        <button type="button" data-range="30" data-i18n="r30d"></button>
+        <button type="button" data-range="365" data-i18n="r1y"></button>
+        <button type="button" data-range="0" data-i18n="rAll"></button>
+      </div>
+      <button type="button" class="chip-btn" id="refreshBtn" data-i18n="refresh"></button>
+    </div>
+
+    <div class="stats">
+      <div class="card stat main-stat">
+        <span class="label" data-i18n="last"></span>
+        <span class="big" id="lastValue">–</span>
+        <span class="pill" id="lastStatus"></span>
+        <span class="sim" id="lastSim" data-i18n="simulated" hidden></span>
+        <span class="muted small" id="lastWhen"></span>
+      </div>
+      <div class="card stat"><span class="label" data-i18n="average"></span><span class="mid" id="avgValue">–</span></div>
+      <div class="card stat"><span class="label" data-i18n="min"></span><span class="mid" id="minValue">–</span></div>
+      <div class="card stat"><span class="label" data-i18n="max"></span><span class="mid" id="maxValue">–</span></div>
+      <div class="card stat"><span class="label" data-i18n="count"></span><span class="mid" id="countValue">–</span></div>
+    </div>
+
+    <div class="card">
+      <h2 data-i18n="chartTitle"></h2>
+      <div id="chart" class="chart"></div>
+      <p class="muted small legend"><span class="band-swatch"></span> <span data-i18n="normalBand"></span></p>
+    </div>
+
+    <div class="card" id="periodsCard">
+      <h2 data-i18n="periods"></h2>
+      <p class="muted small" data-i18n="periodsHelp"></p>
+      <div class="periods" id="periods"></div>
+    </div>
+
+    <div class="card" id="deviceCard">
+      <h2 data-i18n="implant"></h2>
+      <form id="deviceForm" class="device-form">
+        <label><span data-i18n="name"></span><input name="name" maxlength="60"></label>
+        <label><span data-i18n="location"></span>
+          <select name="location">
+            <option value="0" data-i18n="locCustom"></option>
+            <option value="1" data-i18n="locArm"></option>
+            <option value="2" data-i18n="locChest"></option>
+            <option value="3" data-i18n="locAbdomen"></option>
+          </select>
+        </label>
+        <button class="primary small-btn" type="submit" data-i18n="save"></button>
+        <span class="muted small" id="deviceInfo"></span>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="table-head">
+        <h2 data-i18n="readings"></h2>
+        <button type="button" class="chip-btn" id="exportBtn" data-i18n="exportCsv"></button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th data-i18n="colDate"></th><th data-i18n="colImplant"></th><th class="num" data-i18n="colSensor"></th>
+            <th class="num" data-i18n="colEstimate"></th><th data-i18n="colStatus"></th><th data-i18n="colNotes"></th><th></th>
+          </tr></thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <button type="button" class="link" id="moreBtn" hidden data-i18n="showMore"></button>
+    </div>
+  </section>
+</main>
+<div id="tooltip" class="tooltip" hidden></div>
+</body>
+</html>

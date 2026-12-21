@@ -1,0 +1,107 @@
+{
+  "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file.",
+  "version": "1.0.0",
+  "patches": [
+    {
+      "name": "Change package name",
+      "description": "Installs the app under another package name. Recent Android versions refuse to install the original package name signed with another key. The patched app can then be installed next to the original one.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.dsruptive2.BeUno",
+          "name": "BeUno",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#E0961F",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.0.0.20250331",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "packageName",
+          "title": "Package name",
+          "description": "Package name of the patched app.",
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": "be.libreuno.selfhost",
+          "values": null
+        }
+      ]
+    },
+    {
+      "name": "Disable debug mode",
+      "description": "Dsruptive published a debug build. On Android 15 and later with 16 KB memory pages (Pixel 8 and later), a debug build shows a page-size compatibility warning at every start.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.dsruptive2.BeUno",
+          "name": "BeUno",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#E0961F",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.0.0.20250331",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": []
+    },
+    {
+      "name": "Self-hosted backend",
+      "description": "Connects the app to your own LibreUno server instead of Dsruptive's backend (api.beuno.es), which no longer exists.",
+      "default": true,
+      "category": null,
+      "compatiblePackages": [
+        {
+          "packageName": "com.dsruptive2.BeUno",
+          "name": "BeUno",
+          "description": null,
+          "apkFileType": "APK",
+          "appIconColor": "#E0961F",
+          "signatures": null,
+          "formFactor": "MOBILE",
+          "targets": [
+            {
+              "version": "1.0.0.20250331",
+              "versionCodes": null,
+              "isExperimental": false,
+              "minSdk": null,
+              "description": null
+            }
+          ]
+        }
+      ],
+      "options": [
+        {
+          "key": "serverUrl",
+          "title": "Server URL",
+          "description": "Base URL of your LibreUno server, such as https://beuno.example.com/",
+          "required": true,
+          "type": "java.lang.String (Kotlin reflection is not available)",
+          "default": null,
+          "values": null
+        }
+      ]
+    }
+  ]
+}
