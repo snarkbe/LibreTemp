@@ -1,9 +1,11 @@
 """End-to-end check of libretemp_server.py, replaying the API calls of the apps.
 usage: python smoke_test.py [base_url]   (default http://127.0.0.1:8080/)
 """
+import http.client
 import json
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 import uuid
 
@@ -18,6 +20,7 @@ def call(method, path, body=None, expect=200, **extra):
     try:
         with urllib.request.urlopen(req) as r:
             status, data = r.status, r.read()
+            assert r.headers['X-Content-Type-Options'] == 'nosniff', path
     except urllib.error.HTTPError as e:
         status, data = e.code, e.read()
     assert status == expect, f'{method} {path}: {status} != {expect} {data[:200]}'
@@ -57,6 +60,52 @@ base = call('GET', 'core/Temperatures/baseline/' + dev, **auth)
 assert len(base) == 5 and base[1]['CurrentRecords'] == 3 and base[1]['Progress'] == 1.0, base
 assert list(call('GET', f'core/Temperatures/device/{dev}/Day', **auth)) == ['Day']
 call('PUT', 'core/Temperatures/' + t['Id'], dict(t, Notes='edit'), **auth)
+one = call('GET', 'core/Temperatures/' + t['Id'], **auth)
+assert one['Notes'] == 'edit' and one['Simulated'] is False, one
+
+# A second account sending the same reading id gets its own copy and leaves the first one alone.
+call('POST', 'core/Authentication/Register', {'Email': 'b-' + email, 'Password': 'Secret123!'})
+login2 = call('POST', 'core/Authentication/Login', {'Email': 'b-' + email, 'Password': 'Secret123!'})
+auth2 = {'Authorization': 'Bearer ' + login2['Token']}
+call('GET', 'core/Temperatures/' + t['Id'], expect=404, **auth2)
+call('POST', 'core/Temperatures', dict(t, RawValue=40.0), **auth2)
+assert len(call('POST', 'core/Temperatures/sync', [dict(t, RawValue=41.0)], **auth2)['TemperaturesSynced']) == 1
+assert [x['RawValue'] for x in call('GET', 'core/Temperatures', **auth2)] == [41.0]
+assert call('GET', 'core/Temperatures/' + t['Id'], **auth) == one
+call('DELETE', 'core/Temperatures/' + t['Id'], **auth2)
+assert call('GET', 'core/Temperatures/' + t['Id'], **auth) == one
+call('DELETE', 'core/Users', **auth2)
+call('GET', 'core/Users', expect=401, **auth2)
+
+# Unexpected bodies: 400, never 500. An empty PUT on a device stays valid (it is the original app's "delete").
+A = 'core/Authentication/'
+for bad in (None, [], 'x', 1):
+    for path in ('Register', 'Login', 'verify', 'request-password-reset', 'reset-password/verify', 'reset-password'):
+        call('POST', A + path, bad, expect=400)
+    for path in ('core/Devices', 'core/Temperatures', 'core/Errors'):
+        call('POST', path, bad, expect=400, **auth)
+call('POST', A + 'Login', {'Email': 1, 'Password': 'x'}, expect=400)
+call('POST', A + 'reset-password/verify', {'Email': email, 'VerificationCode': 1}, expect=400)
+for path in ('core/Temperatures/sync', 'core/Errors/sync'):
+    call('POST', path, {}, expect=400, **auth)
+    call('POST', path, None, **auth)
+call('POST', 'core/Errors/sync', ['x'], expect=400, **auth)
+assert call('POST', 'core/Temperatures/sync', ['x'], **auth)['Errors'].keys() == {'0'}
+for bad_id in ('', '   ', 5, None):
+    call('POST', 'core/Devices', {'Id': bad_id}, expect=400, **auth)
+call('PUT', 'core/Devices/' + dev, [1], expect=400, **auth)
+assert call('PUT', 'core/Devices/' + dev, **auth)['EndDate']
+
+# Announced body too large: refused from the headers alone, without waiting for the body.
+url = urllib.parse.urlsplit(BASE)
+conn = (http.client.HTTPSConnection if url.scheme == 'https' else http.client.HTTPConnection)(url.netloc, timeout=10)
+conn.putrequest('POST', url.path + 'core/Temperatures/sync')
+for k, v in {**HEADERS, **auth, 'Content-Length': str(5 * 1024 * 1024 + 1)}.items(): conn.putheader(k, v)
+conn.endheaders()
+assert conn.getresponse().status == 413
+conn.close()
+print('ok  body over 5 MB -> 413')
+
 call('DELETE', 'Temperatures/' + t['Id'], **auth)
 call('POST', 'core/Errors/sync', [{'Code': 404, 'Message': 'tag lost', 'Date': t['Date'], 'SensorType': 1,
                                    'DeviceId': dev}], **auth)
@@ -68,4 +117,5 @@ call('PUT', 'notifications/installations', {'InstallationId': 'abc', 'Platform':
 assert call('GET', 'notifications/installations/abc') is True
 assert call('GET', 'news-and-tips/Posts') == []
 call('GET', 'core/Devices', expect=401, **{'BeUno-Api-Key': 'wrong'})
+call('DELETE', 'core/Users', Authorization='Bearer ' + tok['AccessToken'])
 print('ALL OK')

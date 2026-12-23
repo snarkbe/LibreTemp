@@ -7,6 +7,14 @@ The BeUno subdermal body-temperature implant (Dsruptive Subdermals AB) still wor
 company is gone and the official app (`com.dsruptive2.BeUno`) is useless without its backend
 `https://api.beuno.es/`, which no longer exists.
 
+## Quick start
+
+1. On an Android 6+ phone with NFC, download `LibreTemp.apk` from the [latest release](../../releases/latest).
+2. Open it and allow the installation from this source when Android asks.
+3. Open LibreTemp and hold the top of the phone's back against the implant.
+
+No account and no server needed. No implant at hand? Hold the dial for 3 seconds to read a simulated one.
+
 ## The app
 
 | | **LibreTemp** |
@@ -52,32 +60,21 @@ verification code is printed in the server log (there is no mail server). Set `L
 nobody else can register on your public server. Change a password with
 `python libretemp_server.py passwd EMAIL NEWPASSWORD`.
 
-### 1. Run it on Unraid
+### Install it
 
-The image is on Docker Hub: `snarkbe/libretemp-server` (`latest`, `1.1.1`). Create the data folder
-(Unraid terminal):
-
-```sh
-mkdir -p /mnt/user/appdata/libretemp && chown 99:100 /mnt/user/appdata/libretemp
-```
-
-Build and publish a new version (PC with Docker, logged in to Docker Hub as `snarkbe`):
+Quickest way, on any machine with Docker (web UI on port 8780, data in `server/data`):
 
 ```sh
-cd server
-docker build --platform linux/amd64 -t snarkbe/libretemp-server:1.1.2 -t snarkbe/libretemp-server:latest .
-docker push snarkbe/libretemp-server:1.1.2 && docker push snarkbe/libretemp-server:latest
+git clone https://github.com/snarkbe/LibreTemp.git
+cd LibreTemp/server
+mkdir -p data && sudo chown 99:100 data   # the container runs as nobody:users
+docker compose up -d
 ```
 
-Unraid then offers the update (*Docker → Check for updates*). Without Docker Hub, build on Unraid
-itself: `docker build -t snarkbe/libretemp-server:latest .` in a copy of `server/`.
+Step-by-step guides (Unraid, HTTPS with Nginx Proxy Manager, publishing the image):
+[server/README.md](server/README.md).
 
-Then either:
-
-* **Unraid template**: copy `server/unraid/libretemp-server.xml` to
-  `/boot/config/plugins/dockerMan/templates-user/my-libretemp-server.xml`, then
-  *Docker → Add Container → Template: libretemp-server* → Apply; or
-* **docker compose**: `docker compose up -d` in `server/` (data in `server/data`).
+### Settings
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -90,19 +87,11 @@ Then either:
 | `LIBRETEMP_ESTIMATE_OFFSET` | `0` | `EstimatedValue = RawValue + offset` |
 | `LIBRETEMP_ACCESS_TOKEN_HOURS` / `LIBRETEMP_REFRESH_TOKEN_DAYS` | `24` / `365` | token lifetimes |
 
+> **Security:** registration is **open** by default. As soon as your account exists, set
+> `LIBRETEMP_ALLOW_REGISTRATION=false` and recreate the container; otherwise anyone who can reach
+> the server can create an account on it.
+
 Other commands: `docker exec -it libretemp-server python libretemp_server.py export EMAIL > readings.csv`.
-
-### 2. Publish it with Nginx Proxy Manager
-
-1. DNS: an `A`/`CNAME` record, e.g. `temp.example.com`, to your public IP (443 forwarded to NPM).
-2. NPM → *Hosts → Proxy Hosts → Add*: domain `temp.example.com`, scheme `http`, forward host =
-   Unraid IP and host port `8780` (or the container name and port `8080` on a shared Docker network),
-   *Block common exploits*.
-3. *SSL* tab: Let's Encrypt certificate, *Force SSL*, *HTTP/2*.
-4. Open `https://temp.example.com/` → web UI; `https://temp.example.com/health` → `{"status": "ok"}`.
-
-Private only? Skip the port forward and use the LAN address or a VPN (WireGuard/Tailscale).
-Plain `http://` works but sends passwords in clear text.
 
 ### Original BeUno app (legacy)
 
@@ -157,7 +146,7 @@ original app at this server, should you ever want it back.
 
 ```text
 standalone/                LibreTemp: Java sources, resources, build.ps1 (no Gradle)
-server/                    libretemp_server.py, web/ (web UI), Dockerfile, docker-compose.yml, unraid/, tests, simulator
+server/                    libretemp_server.py, web/ (web UI), README.md (install guides), Dockerfile, docker-compose.yml, unraid/, tests, simulator
 morphe/                    beuno-patches/ (Morphe patches for the original app, legacy), harness/ (local test runner)
 docs/                      BACKEND_API.md, NFC_PROTOCOL.md
 ```

@@ -62,6 +62,7 @@ ESTIMATE_OFFSET = float(env('ESTIMATE_OFFSET', '0'))
 ACCESS_TTL = timedelta(hours=float(env('ACCESS_TOKEN_HOURS', '24')))
 REFRESH_TTL = timedelta(days=float(env('REFRESH_TOKEN_DAYS', '365')))
 MIN_RECORDS = 3  # the app itself uses 3 as MinRecords for its offline baseline
+MAX_BODY = 5 * 1024 * 1024  # bytes; the app syncs 200 readings (well under 100 kB) at a time
 SENTINEL = -2147483648.0  # EstimatedValue sent by the app = "please compute"
 
 # DayPeriods flags and the hour ranges of TemperatureReadingViewModel.GetTemperaturePeriod.
@@ -127,16 +128,34 @@ def db():
                 confirmed INTEGER, created TEXT, code INTEGER);
             CREATE TABLE IF NOT EXISTS tokens(token TEXT PRIMARY KEY, user_id TEXT, kind TEXT, expires TEXT);
             CREATE TABLE IF NOT EXISTS devices(id TEXT PRIMARY KEY, user_id TEXT, data TEXT);
-            CREATE TABLE IF NOT EXISTS temperatures(id TEXT PRIMARY KEY, user_id TEXT, device_id TEXT,
-                date TEXT, data TEXT);
-            CREATE INDEX IF NOT EXISTS t_dev ON temperatures(user_id, device_id, date);
+            CREATE TABLE IF NOT EXISTS temperatures(id TEXT, user_id TEXT, device_id TEXT,
+                date TEXT, data TEXT, PRIMARY KEY(user_id, id));
             CREATE TABLE IF NOT EXISTS errors(id TEXT PRIMARY KEY, user_id TEXT, data TEXT);
             CREATE TABLE IF NOT EXISTS resets(email TEXT PRIMARY KEY COLLATE NOCASE, code INTEGER, token TEXT,
                 expires TEXT);
             CREATE TABLE IF NOT EXISTS installations(id TEXT PRIMARY KEY, data TEXT);
         ''')
+        migrate(c)
+        c.execute('CREATE INDEX IF NOT EXISTS t_dev ON temperatures(user_id, device_id, date)')
         _local.conn = c
     return _local.conn
+
+
+def migrate(c):
+    """Up to 1.1 the key of temperatures was id alone: a user could overwrite the reading of another one.
+    The key is now (user_id, id). LibreTemp derives the id from the reading, so the same phone synced to
+    two accounts legitimately sends the same ids twice: each account keeps its own copy."""
+    def old_key():
+        return [r['name'] for r in c.execute('PRAGMA table_info(temperatures)') if r['pk']] == ['id']
+    if not old_key(): return
+    with c:  # one transaction: all or nothing
+        c.execute('BEGIN IMMEDIATE')
+        if not old_key(): return  # another thread did it while this one waited for the lock
+        c.execute('CREATE TABLE temperatures_new(id TEXT, user_id TEXT, device_id TEXT, date TEXT, data TEXT, '
+                  'PRIMARY KEY(user_id, id))')
+        c.execute('INSERT INTO temperatures_new SELECT id, user_id, device_id, date, data FROM temperatures ORDER BY rowid')
+        c.execute('DROP TABLE temperatures')
+        c.execute('ALTER TABLE temperatures_new RENAME TO temperatures')
 
 
 def hash_pw(pw, salt=None):
@@ -191,6 +210,7 @@ def estimate(t):
 
 
 def save_temperature(uid, t):
+    check_body(t, 'Id', 'DeviceId', 'Date')
     t = mark_simulated(estimate(dict(t)))
     t['Id'] = t.get('Id') or str(uuid.uuid4())
     t['Date'] = iso(parse_dt(t.get('Date')))
@@ -211,9 +231,9 @@ def mark_simulated(t):
 def temperatures(uid, device_id=None):
     if device_id:
         rows = db().execute('SELECT data FROM temperatures WHERE user_id=? AND device_id=? COLLATE NOCASE '
-                            'ORDER BY date', (uid, device_id))
+                            'ORDER BY date, rowid', (uid, device_id))
     else:
-        rows = db().execute('SELECT data FROM temperatures WHERE user_id=? ORDER BY date', (uid,))
+        rows = db().execute('SELECT data FROM temperatures WHERE user_id=? ORDER BY date, rowid', (uid,))
     return [mark_simulated(json.loads(r['data'])) for r in rows]
 
 
@@ -247,6 +267,17 @@ class HttpError(Exception):
         self.status, self.message = status, message
 
 
+def check_body(b, *text_keys):
+    """400 unless b is a JSON object whose text_keys are strings, null or absent."""
+    if not isinstance(b, dict): raise HttpError(400, 'JSON object expected')
+    for k in text_keys:
+        if not isinstance(b.get(k), (str, type(None))): raise HttpError(400, k + ' must be a string')
+
+
+def check_list(b):
+    if not isinstance(b, (list, type(None))): raise HttpError(400, 'JSON array expected')
+
+
 ROUTES = []
 
 
@@ -269,6 +300,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         if body is not None: self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(data)))
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        if self.close_connection: self.send_header('Connection', 'close')
         self.end_headers()
         self.wfile.write(data)
 
@@ -279,9 +312,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {'status': 'ok', 'service': 'libretemp-server'})
             if WEB_UI and method == 'GET' and (path == '' or path.startswith('web/')):
                 return self._static(path)
-            if API_KEY and self.headers.get('BeUno-Api-Key') != API_KEY:
+            if API_KEY and not hmac.compare_digest((self.headers.get('BeUno-Api-Key') or '').encode(), API_KEY.encode()):
                 raise HttpError(401, 'bad api key')
             length = int(self.headers.get('Content-Length') or 0)
+            if not 0 <= length <= MAX_BODY:
+                self.close_connection = True  # the body is left unread: the connection cannot be reused
+                raise HttpError(413, 'body too large') if length > 0 else HttpError(400, 'bad Content-Length')
             raw = self.rfile.read(length) if length else b''
             body = json.loads(raw) if raw.strip() else None
             for m, rx, auth, fn in ROUTES:
@@ -342,17 +378,20 @@ A = 'core/authentication/'
 @route('POST', A + 'register', auth=False)
 def register(h, _, b):
     if not ALLOW_REGISTRATION: raise HttpError(403, 'registration disabled')
+    check_body(b, 'Email', 'Password')
     if not b.get('Email') or not b.get('Password'): raise HttpError(400, 'email and password required')
     if b.get('ConfirmPassword') not in (None, b['Password']): raise HttpError(400, 'passwords differ')
     if db().execute('SELECT 1 FROM users WHERE email=?', (b['Email'].strip(),)).fetchone():
         raise HttpError(409, 'email already registered')
     u = create_user(b['Email'], b['Password'], AUTO_VERIFY)
-    h.log_message('new user %s, verification code %s', u['email'], u['code'])
+    if AUTO_VERIFY: h.log_message('new user %s', u['email'])
+    else: h.log_message('new user %s, verification code %s', u['email'], u['code'])
     return 200, user_info(u)
 
 
 @route('POST', A + 'login', auth=False)
 def login(h, _, b):
+    check_body(b, 'Email', 'Password')
     u = db().execute('SELECT * FROM users WHERE email=?', ((b.get('Email') or '').strip(),)).fetchone()
     if not u or not check_pw(b.get('Password') or '', u['pw']):
         time.sleep(1)  # slows down password guessing
@@ -362,9 +401,12 @@ def login(h, _, b):
 
 @route('POST', A + 'verify', auth=False)
 def verify(h, _, b):
+    check_body(b, 'UserId')
     u = db().execute('SELECT * FROM users WHERE id=?', (b.get('UserId'),)).fetchone()
     if not u: raise HttpError(404)
-    if not AUTO_VERIFY and int(b.get('Code') or 0) != u['code']: raise HttpError(400, 'wrong code')
+    if not AUTO_VERIFY and int(b.get('Code') or 0) != u['code']:
+        time.sleep(1)  # slows down code guessing
+        raise HttpError(400, 'wrong code')
     db().execute('UPDATE users SET confirmed=1 WHERE id=?', (u['id'],)); db().commit()
     return 200, login_response(db().execute('SELECT * FROM users WHERE id=?', (u['id'],)).fetchone())
 
@@ -391,6 +433,7 @@ def refresh(h, _, b, _arg=None):
 
 @route('POST', A + 'request-password-reset', auth=False)
 def request_reset(h, _, b):
+    check_body(b, 'Email')
     email = (b.get('Email') or '').strip()
     if db().execute('SELECT 1 FROM users WHERE email=?', (email,)).fetchone():
         code = new_code()
@@ -403,9 +446,12 @@ def request_reset(h, _, b):
 
 @route('POST', A + 'reset-password/verify', auth=False)
 def verify_reset(h, _, b):
+    check_body(b, 'Email')
     r = db().execute('SELECT * FROM resets WHERE email=? AND expires>?', ((b.get('Email') or '').strip(),
                                                                             iso(now()))).fetchone()
-    if not r or int(b.get('VerificationCode') or 0) != r['code']: raise HttpError(400, 'wrong code')
+    if not r or int(b.get('VerificationCode') or 0) != r['code']:
+        time.sleep(1)  # slows down code guessing
+        raise HttpError(400, 'wrong code')
     token = secrets.token_urlsafe(24)
     db().execute('UPDATE resets SET token=? WHERE email=?', (token, r['email'])); db().commit()
     return 200, {'ResetToken': token}
@@ -413,10 +459,12 @@ def verify_reset(h, _, b):
 
 @route('POST', A + 'reset-password', auth=False)
 def reset_password(h, _, b):
+    check_body(b, 'Email', 'ResetToken', 'NewPassword')
     r = db().execute('SELECT * FROM resets WHERE email=? AND expires>?', ((b.get('Email') or '').strip(),
                                                                             iso(now()))).fetchone()
     if not r or not r['token'] or not hmac.compare_digest(r['token'], b.get('ResetToken') or ''):
         raise HttpError(400, 'invalid token')
+    if not b.get('NewPassword'): raise HttpError(400, 'password required')
     if b.get('NewPassword') != b.get('ConfirmPassword', b.get('NewPassword')): raise HttpError(400, 'passwords differ')
     db().execute('UPDATE users SET pw=? WHERE email=?', (hash_pw(b['NewPassword']), r['email']))
     db().execute('DELETE FROM resets WHERE email=?', (r['email'],)); db().commit()
@@ -436,6 +484,7 @@ def get_user(h, uid, b):
 
 @route('DELETE', 'core/users')
 def delete_user(h, uid, b):
+    db().execute('DELETE FROM resets WHERE email=(SELECT email FROM users WHERE id=?)', (uid,))
     for t in ('temperatures', 'devices', 'errors', 'tokens'):
         db().execute('DELETE FROM %s WHERE user_id=?' % t, (uid,))
     db().execute('DELETE FROM users WHERE id=?', (uid,)); db().commit()
@@ -477,7 +526,9 @@ def get_device(h, uid, b, dev_id):
 
 @route('POST', 'core/devices')
 def add_device(h, uid, b):
-    if not b or not b.get('Id'): raise HttpError(400, 'Id required')
+    check_body(b, 'Id')
+    b['Id'] = (b.get('Id') or '').strip()
+    if not b['Id']: raise HttpError(400, 'Id required')
     if db().execute('SELECT 1 FROM devices WHERE id=? COLLATE NOCASE', (b['Id'],)).fetchone():
         raise HttpError(409, 'device already registered')
     b['UserId'] = uid
@@ -489,6 +540,7 @@ def add_device(h, uid, b):
 
 @route('PUT', r'core/devices/([^/]+)')
 def put_device(h, uid, b, dev_id):
+    if b is not None: check_body(b)
     r = get_device_row(uid, dev_id)
     d = json.loads(r['data'])
     if b: d.update(b)
@@ -558,7 +610,7 @@ def get_baseline_period(h, uid, b, dev_id, period):
 def get_temp(h, uid, b, tid):
     r = db().execute('SELECT data FROM temperatures WHERE id=? AND user_id=?', (tid, uid)).fetchone()
     if not r: raise HttpError(404)
-    return 200, json.loads(r['data'])
+    return 200, mark_simulated(json.loads(r['data']))
 
 
 @route('POST', T)
@@ -570,6 +622,7 @@ def post_temp(h, uid, b):
 
 @route('POST', T + '/sync')
 def sync_temps(h, uid, b):
+    check_list(b)
     synced, errors = [], {}
     for i, t in enumerate(b or []):
         try: synced.append(save_temperature(uid, t))
@@ -580,6 +633,7 @@ def sync_temps(h, uid, b):
 
 @route('PUT', T + r'/([^/]+)')
 def put_temp(h, uid, b, tid):
+    if b is not None: check_body(b)
     r = db().execute('SELECT data FROM temperatures WHERE id=? AND user_id=?', (tid, uid)).fetchone()
     if not r: raise HttpError(404)
     t = json.loads(r['data']); t.update(b or {}); t['Id'] = tid
@@ -596,6 +650,7 @@ def delete_temp(h, uid, b, tid):
 # ---- reading errors (diagnostics sent by the app)
 @route('POST', 'core/errors')
 def post_error(h, uid, b):
+    check_body(b, 'Id')
     b['Id'] = b.get('Id') or str(uuid.uuid4())
     db().execute('INSERT OR REPLACE INTO errors VALUES(?,?,?)', (b['Id'], uid, json.dumps(b))); db().commit()
     return 200, b
@@ -603,6 +658,8 @@ def post_error(h, uid, b):
 
 @route('POST', 'core/errors/sync')
 def sync_errors(h, uid, b):
+    check_list(b)
+    for e in b or []: check_body(e, 'Id')  # all of them before writing anything
     out = []
     for e in b or []:
         e['Id'] = e.get('Id') or str(uuid.uuid4())
@@ -631,6 +688,7 @@ def news_post(h, _, b, pid):
 
 @route('PUT', 'notifications/installations', auth=False)
 def put_installation(h, _, b):
+    if b is not None: check_body(b, 'InstallationId')
     if b and b.get('InstallationId'):
         db().execute('INSERT OR REPLACE INTO installations VALUES(?,?)', (b['InstallationId'], json.dumps(b)))
         db().commit()
@@ -651,13 +709,16 @@ def del_installation(h, _, b, iid):
 # ----------------------------------------------------------------- CLI
 def main(argv):
     cmd = argv[1] if len(argv) > 1 else 'serve'
+    if cmd in ('adduser', 'passwd') and len(argv) == 4 and not argv[3].strip():
+        sys.exit('the password must not be empty')
     if cmd == 'serve':
         db()
         print('LibreTemp server on :%d (db %s, registration %s)' %
               (PORT, DB_PATH, 'open' if ALLOW_REGISTRATION else 'closed'), flush=True)
         ThreadingHTTPServer(('0.0.0.0', PORT), Handler).serve_forever()
     elif cmd == 'adduser' and len(argv) == 4:
-        print(create_user(argv[2], argv[3], True)['id'])
+        try: print(create_user(argv[2], argv[3], True)['id'])
+        except sqlite3.IntegrityError: sys.exit('email already registered')
     elif cmd == 'passwd' and len(argv) == 4:
         n = db().execute('UPDATE users SET pw=? WHERE email=?', (hash_pw(argv[3]), argv[2])).rowcount
         db().commit()
