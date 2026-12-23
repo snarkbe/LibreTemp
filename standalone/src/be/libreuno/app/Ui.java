@@ -121,7 +121,25 @@ final class Ui {
         }
     }
 
-    // Thresholds from TemperatureReadingViewModel.GetTemperatureStatusCode.
+    // Temperatures are stored, compared, synced and exported in °C; the unit only changes the display.
+    static boolean fahrenheit;
+
+    static String unit() { return fahrenheit ? "°F" : "°C"; }
+
+    /** Temperature in °C to the displayed unit. */
+    static double toUnit(double celsius) { return fahrenheit ? celsius * 1.8 + 32 : celsius; }
+
+    /** Temperature difference (offset) in °C to the displayed unit, and back: no +32 here. */
+    static double deltaToUnit(double celsius) { return fahrenheit ? celsius * 1.8 : celsius; }
+
+    static double deltaFromUnit(double delta) { return fahrenheit ? delta / 1.8 : delta; }
+
+    /** Temperature in °C as text in the displayed unit, e.g. "36.8 °C" or "98.2 °F". */
+    static String format(double celsius, int decimals) {
+        return String.format(Locale.getDefault(), "%." + decimals + "f %s", toUnit(celsius), unit());
+    }
+
+    // Thresholds (°C) from TemperatureReadingViewModel.GetTemperatureStatusCode.
     static int label(double t) {
         if (t < 35.0) return R.string.very_low;
         if (t < 36.5) return R.string.low;
@@ -227,14 +245,22 @@ final class Ui {
                 c.drawText("!", cx, cy + 22 * density, big);
                 return;
             }
-            String num = String.format(Locale.getDefault(), "%.1f", value);
+            String num = String.format(Locale.getDefault(), "%.1f", toUnit(value));
             big.setTextSize(68 * density);
             unit.setTextSize(24 * density);
-            float numW = big.measureText(num), unitW = unit.measureText("°C");
+            float numW = big.measureText(num), unitW = unit.measureText(unit());
+            float maxW = 1.64f * r;
+            if (numW + unitW > maxW) { // "100.4" is one digit longer than "38.0"
+                float scale = maxW / (numW + unitW);
+                big.setTextSize(68 * density * scale);
+                unit.setTextSize(24 * density * scale);
+                numW = big.measureText(num);
+                unitW = unit.measureText(unit());
+            }
             float x = cx - (numW + unitW) / 2f;
             big.setTextAlign(Paint.Align.LEFT);
             c.drawText(num, x, cy + 22 * density, big);
-            c.drawText("°C", x + numW + 4 * density, cy - 14 * density, unit);
+            c.drawText(unit(), x + numW + 4 * density, cy - 14 * density, unit);
             big.setTextAlign(Paint.Align.CENTER);
             small.setTextSize(15 * density);
             c.drawText(getContext().getString(R.string.temperature), cx, cy + 52 * density, small);
@@ -247,7 +273,7 @@ final class Ui {
                 dot = new Paint(Paint.ANTI_ALIAS_FLAG), grid = new Paint(Paint.ANTI_ALIAS_FLAG),
                 text = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float density;
-        private double[] values = new double[0];
+        private double[] values = new double[0]; // °C
 
         Chart(Context c) {
             super(c);
@@ -278,7 +304,7 @@ final class Ui {
         protected void onDraw(Canvas c) {
             if (values.length < 2) return;
             double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
-            for (double v : values) { min = Math.min(min, v); max = Math.max(max, v); }
+            for (double celsius : values) { min = Math.min(min, toUnit(celsius)); max = Math.max(max, toUnit(celsius)); }
             min = Math.floor((min - 0.2) * 2) / 2; max = Math.ceil((max + 0.2) * 2) / 2;
             float left = 34 * density, top = 10 * density, right = getWidth() - 8 * density,
                     bottom = getHeight() - 10 * density;
@@ -290,7 +316,7 @@ final class Ui {
             Path p = new Path(), area = new Path();
             for (int i = 0; i < values.length; i++) {
                 float x = left + (right - left) * i / (values.length - 1);
-                float y = (float) (bottom - (values[i] - min) / (max - min) * (bottom - top));
+                float y = (float) (bottom - (toUnit(values[i]) - min) / (max - min) * (bottom - top));
                 if (i == 0) { p.moveTo(x, y); area.moveTo(x, bottom); }
                 p.lineTo(x, y);
                 area.lineTo(x, y);
@@ -302,7 +328,7 @@ final class Ui {
             c.drawPath(p, line);
             for (int i = 0; i < values.length; i++) {
                 float x = left + (right - left) * i / (values.length - 1);
-                float y = (float) (bottom - (values[i] - min) / (max - min) * (bottom - top));
+                float y = (float) (bottom - (toUnit(values[i]) - min) / (max - min) * (bottom - top));
                 dot.setColor(Color.WHITE);
                 c.drawCircle(x, y, 4.5f * density, dot);
                 dot.setColor(color(values[i]));

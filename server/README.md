@@ -5,7 +5,7 @@ What the server does, its accounts and its settings: [main README](../README.md#
 ## 1. Run it on Unraid
 
 The image is on Docker Hub: `snarkbe/libretemp-server` (tags `latest` and `<version>`,
-e.g. `1.1.1`). Create the data folder
+e.g. `1.2.0`). Create the data folder
 (Unraid terminal):
 
 ```sh
@@ -37,7 +37,7 @@ Plain `http://` works but sends passwords in clear text.
 
 ## 3. Build and publish the image
 
-On a PC with Docker, logged in to Docker Hub as `snarkbe` (replace `<version>`, e.g. `1.1.2`):
+On a PC with Docker, logged in to Docker Hub as `snarkbe` (replace `<version>`, e.g. `1.2.0`):
 
 ```sh
 cd server

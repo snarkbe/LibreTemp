@@ -16,7 +16,7 @@
     <string name="read_again">Touchez le cadran pour relire tant que le téléphone reste sur l\'implant, ou éloignez puis rapprochez le téléphone.</string>
     <string name="no_tag">Placez d\'abord le téléphone contre l\'implant.</string>
     <string name="retry_hint">Réessayez en gardant le téléphone immobile.</string>
-    <string name="detail">Capteur %1$.2f °C%2$s · %3$s</string>
+    <string name="detail">Capteur %1$s%2$s · %3$s</string>
     <string name="detail_offset">" · correction %+.2f"</string>
     <string name="ready">Prêt à lire</string>
     <string name="no_readings">Aucune lecture pour le moment.</string>
@@ -25,7 +25,7 @@
     <string name="h_ago">Il y a %d h</string>
     <string name="yesterday">Hier</string>
     <string name="days_ago">Il y a %d jours</string>
-    <string name="offset_title">Correction (°C)</string>
+    <string name="offset_title">Correction (%s)</string>
     <string name="offset_msg">Ajoutée à la valeur du capteur, par ex. pour estimer la température centrale. 0 = valeur brute.</string>
     <string name="cancel">Annuler</string>
     <string name="export_subject">LibreTemp — historique des températures</string>
@@ -60,5 +60,6 @@
     <string name="delete_confirm_sync">Supprimer cette lecture, sur ce téléphone et sur le serveur ?\n%1$s</string>
     <string name="history_hint">Appui long sur une lecture pour la supprimer.</string>
     <string name="simulated_badge">SIMULÉ</string>
+    <string name="unit_toggle">Unité de température : %s. Touchez pour changer.</string>
     <string name="simulate_title">Implant simulé</string>
 </resources>
