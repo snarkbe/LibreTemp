@@ -34,6 +34,10 @@ button, input, select { font: inherit; }
 .muted-light { color: #BFC4C9; font-size: 14px; }
 .ghost { background: transparent; color: #E6E6E6; border: 1px solid #555; border-radius: 16px; padding: 4px 12px; cursor: pointer; }
 .ghost:hover { border-color: var(--amber); color: var(--amber); }
+.seg { display: inline-flex; border: 1px solid #555; border-radius: 16px; overflow: hidden; }
+.seg button { background: transparent; color: #BFC4C9; border: 0; padding: 4px 10px; cursor: pointer; }
+.seg button:hover { color: var(--amber); }
+.seg button.on { background: var(--amber); color: var(--dark); font-weight: 600; }
 
 main { max-width: 1100px; margin: -44px auto 40px; padding: 0 16px; }
 .card { background: #fff; border-radius: 24px; padding: 20px 22px; box-shadow: 0 4px 14px rgba(36,36,36,.08); margin-bottom: 16px; }

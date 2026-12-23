@@ -24,6 +24,7 @@
     </svg>
     <nav class="top-actions" hidden id="topActions">
       <span id="userEmail" class="muted-light"></span>
+      <div class="seg" id="unitChips" role="group"><button type="button" data-unit="C">°C</button><button type="button" data-unit="F">°F</button></div>
       <button id="langBtn" class="ghost" type="button"></button>
       <button id="logoutBtn" class="ghost" type="button" data-i18n="logout"></button>
     </nav>
@@ -55,10 +56,6 @@
         <button type="button" data-range="30" data-i18n="r30d"></button>
         <button type="button" data-range="365" data-i18n="r1y"></button>
         <button type="button" data-range="0" data-i18n="rAll"></button>
-      </div>
-      <div class="chips" id="unitChips" role="group">
-        <button type="button" data-unit="C">°C</button>
-        <button type="button" data-unit="F">°F</button>
       </div>
       <button type="button" class="chip-btn" id="refreshBtn" data-i18n="refresh"></button>
     </div>

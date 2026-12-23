@@ -36,7 +36,7 @@ No account and no server needed. No implant at hand? Hold the dial for 3 seconds
 * the **API** LibreTemp syncs to (compatible with the original implant app's defunct backend: [docs/BACKEND_API.md](docs/BACKEND_API.md));
 * a **web UI** at `/`: sign in, last reading, average/min/max, temperature chart (24 h → all),
   personal baseline per time of day, implant name/location, reading table with delete, CSV export;
-  °C or °F (switch in the toolbar, remembered by the browser);
+  °C or °F (switch next to the language button, remembered by the browser);
   **live**: a reading synced by the app shows up within 15 s, no reload needed;
 * `/health` for monitoring.
 
