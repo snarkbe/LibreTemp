@@ -3,14 +3,14 @@
     <string name="app_name">LibreTemp</string>
     <string name="tagline">Local reading · no data leaves your phone</string>
     <string name="simulated">simulated</string>
-    <string name="hint">Hold the top of the back of your phone against your BeUno or VivoKey Thermo implant and keep still for a second. Hold the dial for 3 seconds to read a simulated implant.</string>
+    <string name="hint">Hold the top of the back of your phone against your BeUno or VivoKey Thermo implant and keep still for a second.</string>
     <string name="trend">Trend</string>
     <string name="trend_n">Trend · last %d readings</string>
     <string name="history">History</string>
     <string name="offset">Offset</string>
     <string name="export_csv">Export CSV</string>
     <string name="clear">Clear</string>
-    <string name="no_nfc">This phone has no NFC</string>
+    <string name="no_nfc">This phone has no NFC. LibreTemp needs it to read implants and will close.</string>
     <string name="nfc_off">NFC is off — tap here</string>
     <string name="reading">Reading…</string>
     <string name="read_failed">Reading failed</string>

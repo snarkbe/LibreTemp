@@ -2,14 +2,14 @@
 <resources>
     <string name="tagline">Lecture locale · aucune donnée envoyée</string>
     <string name="simulated">simulé</string>
-    <string name="hint">Placez le haut du dos du téléphone contre l\'implant BeUno ou VivoKey Thermo et ne bougez plus pendant une seconde. Maintenez le cadran 3 secondes : implant simulé.</string>
+    <string name="hint">Placez le haut du dos du téléphone contre l\'implant BeUno ou VivoKey Thermo et ne bougez plus pendant une seconde.</string>
     <string name="trend">Évolution</string>
     <string name="trend_n">Évolution · %d dernières lectures</string>
     <string name="history">Historique</string>
     <string name="offset">Correction</string>
     <string name="export_csv">Exporter CSV</string>
     <string name="clear">Effacer</string>
-    <string name="no_nfc">Ce téléphone n\'a pas de NFC</string>
+    <string name="no_nfc">Ce téléphone n\'a pas de NFC. LibreTemp en a besoin pour lire les implants et va se fermer.</string>
     <string name="nfc_off">NFC désactivé — touchez ici</string>
     <string name="reading">Lecture en cours…</string>
     <string name="read_failed">Lecture impossible</string>

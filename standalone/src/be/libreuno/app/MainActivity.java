@@ -61,6 +61,15 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
         super.onCreate(saved);
         Ui.loadFonts(this);
         nfc = NfcAdapter.getDefaultAdapter(this);
+        if (nfc == null) { // nothing works without NFC: say so, then close
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.app_name)
+                    .setMessage(R.string.no_nfc)
+                    .setPositiveButton(R.string.close, (d, w) -> finish())
+                    .setCancelable(false)
+                    .show();
+            return;
+        }
         prefs = getSharedPreferences("libreuno", MODE_PRIVATE);
         sync = new SyncClient(prefs);
         Ui.fahrenheit = prefs.getBoolean("fahrenheit", false);
@@ -233,8 +242,8 @@ public class MainActivity extends Activity implements NfcAdapter.ReaderCallback 
     @Override
     protected void onResume() {
         super.onResume();
+        if (nfc == null) return; // onCreate shows the error; there is no UI
         syncNow();
-        if (nfc == null) { error(getString(R.string.no_nfc)); return; }
         if (!nfc.isEnabled()) {
             error(getString(R.string.nfc_off));
             status.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_NFC_SETTINGS)));
