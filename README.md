@@ -7,6 +7,23 @@ The BeUno subdermal body-temperature implant (Dsruptive Subdermals AB) still wor
 company is gone and the official app (`com.dsruptive2.BeUno`) is useless without its backend
 `https://api.beuno.es/`, which no longer exists.
 
+## Screenshots
+
+<table>
+  <tr>
+    <th>App: reading and trend</th>
+    <th>App: history</th>
+    <th>Web UI (optional server)</th>
+  </tr>
+  <tr>
+    <td width="24%"><img src="docs/screenshots/app-reading.png" alt="LibreTemp app: temperature dial, status and trend chart"></td>
+    <td width="24%"><img src="docs/screenshots/app-history.png" alt="LibreTemp app: trend chart, action buttons and history of readings"></td>
+    <td width="52%"><img src="docs/screenshots/web-ui.png" alt="LibreTemp web UI: last reading, statistics, temperature chart and personal baseline"></td>
+  </tr>
+</table>
+
+Readings shown come from the built-in simulated implant.
+
 ## Quick start
 
 1. On an Android 6+ phone with NFC, download `LibreTemp.apk` from the [latest release](../../releases/latest).
@@ -152,7 +169,7 @@ original app at this server, should you ever want it back.
 standalone/                LibreTemp: Java sources, resources, build.ps1 (no Gradle)
 server/                    libretemp_server.py, web/ (web UI), README.md (install guides), Dockerfile, docker-compose.yml, unraid/, tests, simulator
 morphe/                    beuno-patches/ (Morphe patches for the original app, legacy), harness/ (local test runner)
-docs/                      BACKEND_API.md, NFC_PROTOCOL.md
+docs/                      BACKEND_API.md, NFC_PROTOCOL.md, screenshots/
 ```
 
 ## Legal
